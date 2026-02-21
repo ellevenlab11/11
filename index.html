@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WLLEVEN - Dashboard Técnico</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&amp;family=Outfit:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Outfit', sans-serif; }
+    html, body, #app { height: 100%; width: 100%; }
+    body { margin: 0; padding: 0; }
+    .gradient-primary { background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%); }
+    .gradient-surface { background: linear-gradient(135deg, rgba(30,41,59,0.6) 0%, rgba(15,23,42,0.6) 100%); }
+    .glow { box-shadow: 0 0 40px rgba(124, 58, 237, 0.3); }
+    .pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .slide-up { animation: slideUp 0.4s ease-out forwards; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .stat-card { transition: all 0.3s ease; }
+    .stat-card:hover { transform: translateY(-4px); }
+    .athlete-row { transition: all 0.3s ease; }
+    .athlete-row:hover { background-color: rgba(124, 58, 237, 0.1); }
+    .alert-red-flag { background: linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(220, 38, 38, 0.05) 100%); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .modal-overlay { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .input-field { transition: all 0.3s ease; }
+    .input-field:focus { box-shadow: 0 0 20px rgba(124, 58, 237, 0.2); }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge-green { background: rgba(34, 197, 94, 0.1); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .badge-amber { background: rgba(245, 158, 11, 0.1); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-red { background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .code-badge { font-family: 'JetBrains Mono', monospace; background: rgba(124, 58, 237, 0.15); padding: 6px 10px; border-radius: 6px; font-size: 12px; color: #a78bfa; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="/_sdk/element_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-slate-900 text-white overflow-hidden">
+  <div id="app" class="h-full w-full flex flex-col"><!-- Toast Container -->
+   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div><!-- QUESTIONNAIRE MODE (FOR ATHLETES) -->
+   <div id="questionnaire-view" class="hidden h-full w-full flex flex-col bg-slate-900"><!-- Questionnaire Header -->
+    <header class="bg-slate-800/80 backdrop-blur-lg border-b border-slate-700 px-6 py-4 flex-shrink-0">
+     <div class="max-w-2xl mx-auto">
+      <div class="flex items-center gap-3 mb-3">
+       <div class="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+       </div>
+       <div>
+        <h1 class="text-xl font-bold bg-gradient-to-r from-violet-400 to-purple-400 bg-clip-text text-transparent">WLLEVEN</h1>
+        <p class="text-xs text-slate-400">Questionário de Wellness</p>
+       </div>
+      </div>
+      <div class="flex items-center justify-between">
+       <div>
+        <p id="q-athlete-name" class="font-semibold text-white text-lg">Atleta</p>
+        <p id="q-athlete-info" class="text-xs text-slate-400">--</p>
+       </div>
+       <div class="text-right">
+        <p id="q-current-date" class="text-sm text-slate-400"></p>
+        <div class="h-1 w-32 bg-slate-700 rounded-full mt-2">
+         <div id="q-progress-bar" class="h-full bg-gradient-to-r from-violet-500 to-purple-600 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </header><!-- Questionnaire Content -->
+    <div id="q-scroll-container" class="flex-1 overflow-y-auto">
+     <div class="max-w-2xl mx-auto p-6"><!-- Step 1: Wellness Metrics -->
+      <section id="q-step-wellness" class="q-step-section mb-6">
+       <h2 class="text-2xl font-bold mb-6 flex items-center gap-2"><span class="text-3xl">🧠</span> Como você está se sentindo hoje?</h2><!-- Fatigue -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="flex items-center justify-between mb-4"><label class="font-semibold text-white">😴 Fadiga</label> <span id="q-fatigue-value" class="text-2xl font-bold text-violet-400">5</span>
+        </div><input type="range" id="q-fatigue" min="1" max="10" value="5" class="metric-slider w-full" oninput="updateQValue('fatigue')">
+        <div class="flex justify-between text-xs text-slate-500 mt-2"><span>Descansado</span> <span>Exausto</span>
+        </div>
+       </div><!-- Sleep Quality -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="flex items-center justify-between mb-4"><label class="font-semibold text-white">🌙 Qualidade do Sono</label> <span id="q-sleep-value" class="text-2xl font-bold text-violet-400">5</span>
+        </div><input type="range" id="q-sleep" min="1" max="10" value="5" class="metric-slider w-full" oninput="updateQValue('sleep')">
+        <div class="flex justify-between text-xs text-slate-500 mt-2"><span>Péssimo</span> <span>Excelente</span>
+        </div>
+       </div><!-- DOMS -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="flex items-center justify-between mb-4"><label class="font-semibold text-white">💪 DOMS (Dor Muscular)</label> <span id="q-doms-value" class="text-2xl font-bold text-violet-400">5</span>
+        </div><input type="range" id="q-doms" min="1" max="10" value="5" class="metric-slider w-full" oninput="updateQValue('doms')">
+        <div class="flex justify-between text-xs text-slate-500 mt-2"><span>Nenhuma</span> <span>Severa</span>
+        </div>
+       </div><!-- Stress -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="flex items-center justify-between mb-4"><label class="font-semibold text-white">😰 Nível de Stress</label> <span id="q-stress-value" class="text-2xl font-bold text-violet-400">5</span>
+        </div><input type="range" id="q-stress" min="1" max="10" value="5" class="metric-slider w-full" oninput="updateQValue('stress')">
+        <div class="flex justify-between text-xs text-slate-500 mt-2"><span>Relaxado</span> <span>Tenso</span>
+        </div>
+       </div><!-- Mood -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="flex items-center justify-between mb-4"><label class="font-semibold text-white">😊 Humor</label> <span id="q-mood-value" class="text-2xl font-bold text-violet-400">5</span>
+        </div><input type="range" id="q-mood" min="1" max="10" value="5" class="metric-slider w-full" oninput="updateQValue('mood')">
+        <div class="flex justify-between text-xs text-slate-500 mt-2"><span>Tristeza</span> <span>Euforia</span>
+        </div>
+       </div><!-- Urine Color -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5"><label class="font-semibold text-white mb-4 block">💧 Cor da Urina</label>
+        <div class="grid grid-cols-4 gap-3"><button type="button" onclick="selectQUrine(this, 'Muito Clara')" class="urine-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-cyan-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           💧
+          </div>
+          <div class="text-xs">
+           Muito Clara
+          </div></button> <button type="button" onclick="selectQUrine(this, 'Clara')" class="urine-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-cyan-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           🟡
+          </div>
+          <div class="text-xs">
+           Clara
+          </div></button> <button type="button" onclick="selectQUrine(this, 'Escura')" class="urine-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-yellow-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           🟠
+          </div>
+          <div class="text-xs">
+           Escura
+          </div></button> <button type="button" onclick="selectQUrine(this, 'Muito Escura')" class="urine-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-red-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           🔴
+          </div>
+          <div class="text-xs">
+           Muito Escura
+          </div></button>
+        </div><input type="hidden" id="q-urine-color">
+       </div><!-- Nutrition Status -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5"><label class="font-semibold text-white mb-4 block">🍽️ Status Nutricional</label>
+        <div class="grid grid-cols-3 gap-3"><button type="button" onclick="selectQNutrition(this, 'Bem alimentado')" class="nutrition-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-emerald-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           ✅
+          </div>
+          <div class="text-xs">
+           Bem
+          </div></button> <button type="button" onclick="selectQNutrition(this, 'Neutro')" class="nutrition-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-amber-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           ➖
+          </div>
+          <div class="text-xs">
+           Neutro
+          </div></button> <button type="button" onclick="selectQNutrition(this, 'Subalimentado')" class="nutrition-btn px-4 py-3 rounded-lg border-2 border-slate-600 hover:border-red-400 transition-all text-sm font-medium">
+          <div class="text-2xl mb-1">
+           ❌
+          </div>
+          <div class="text-xs">
+           Mal
+          </div></button>
+        </div><input type="hidden" id="q-nutrition-status">
+       </div>
+      </section><!-- Step 2: Hydration & Protein -->
+      <section id="q-step-nutrition" class="q-step-section hidden mb-6">
+       <h2 class="text-2xl font-bold mb-6 flex items-center gap-2"><span class="text-3xl">🍗</span> Metas Nutricionais</h2><!-- Hydration -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="mb-6">
+         <div class="flex items-center justify-between mb-3">
+          <div>
+           <p class="font-semibold text-white">💧 Hidratação Diária</p>
+           <p class="text-sm text-slate-400">Manutenção + Reposição por Sudorese</p>
+          </div>
+          <div class="text-right">
+           <p class="text-2xl font-bold text-cyan-400" id="q-water-goal">2400-3100ml</p>
+           <p class="text-xs text-slate-500">Consumido: <span id="q-water-consumed">0</span>ml</p>
+          </div>
+         </div>
+         <div class="h-3 bg-slate-700 rounded-full overflow-hidden">
+          <div id="q-water-progress" class="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full transition-all" style="width: 0%"></div>
+         </div>
+        </div><label class="font-semibold text-white mb-3 block">Registre sua ingestão de água</label>
+        <div class="grid grid-cols-4 gap-2 mb-4"><button type="button" onclick="addQWater(250)" class="px-3 py-2 rounded-lg border-2 border-cyan-500/50 hover:bg-cyan-500/10 transition-all text-sm font-medium text-cyan-400">+250ml</button> <button type="button" onclick="addQWater(500)" class="px-3 py-2 rounded-lg border-2 border-cyan-500/50 hover:bg-cyan-500/10 transition-all text-sm font-medium text-cyan-400">+500ml</button> <button type="button" onclick="addQWater(750)" class="px-3 py-2 rounded-lg border-2 border-cyan-500/50 hover:bg-cyan-500/10 transition-all text-sm font-medium text-cyan-400">+750ml</button> <button type="button" onclick="addQWater(1000)" class="px-3 py-2 rounded-lg border-2 border-cyan-500/50 hover:bg-cyan-500/10 transition-all text-sm font-medium text-cyan-400">+1L</button>
+        </div>
+        <div class="flex gap-2"><input type="number" id="q-custom-water" min="0" max="5000" placeholder="Outro valor (ml)" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm outline-none"> <button type="button" onclick="addQCustomWater()" class="px-4 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 rounded-lg font-medium text-cyan-400 transition-all">Adicionar</button>
+        </div><input type="hidden" id="q-total-water">
+       </div><!-- Protein -->
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 mb-5">
+        <div class="mb-6">
+         <div class="flex items-center justify-between mb-3">
+          <div>
+           <p class="font-semibold text-white">🍗 Meta de Proteína Diária</p>
+           <p class="text-sm text-slate-400">Distribuído em refeições</p>
+          </div>
+          <div class="text-right">
+           <p class="text-2xl font-bold text-amber-400" id="q-protein-goal">112-140g</p>
+           <p class="text-xs text-slate-500">Consumido: <span id="q-protein-consumed">0</span>g</p>
+          </div>
+         </div>
+         <div class="h-3 bg-slate-700 rounded-full overflow-hidden">
+          <div id="q-protein-progress" class="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all" style="width: 0%"></div>
+         </div>
+        </div><label class="font-semibold text-white mb-4 block">Proteína por refeição (3-4h entre cada):</label>
+        <div class="space-y-3">
+         <div class="flex items-center gap-3">
+          <div class="w-24 text-sm font-medium text-slate-400">
+           Café
+          </div><input type="number" id="q-protein-meal-1" min="0" max="100" placeholder="Ex: 25g" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm outline-none" oninput="updateQProtein()"> <span class="text-sm text-amber-400 font-medium">g</span>
+         </div>
+         <div class="flex items-center gap-3">
+          <div class="w-24 text-sm font-medium text-slate-400">
+           Snack
+          </div><input type="number" id="q-protein-meal-2" min="0" max="100" placeholder="Ex: 20g" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm outline-none" oninput="updateQProtein()"> <span class="text-sm text-amber-400 font-medium">g</span>
+         </div>
+         <div class="flex items-center gap-3">
+          <div class="w-24 text-sm font-medium text-slate-400">
+           Almoço
+          </div><input type="number" id="q-protein-meal-3" min="0" max="100" placeholder="Ex: 40g" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm outline-none" oninput="updateQProtein()"> <span class="text-sm text-amber-400 font-medium">g</span>
+         </div>
+         <div class="flex items-center gap-3">
+          <div class="w-24 text-sm font-medium text-slate-400">
+           Snack 2
+          </div><input type="number" id="q-protein-meal-4" min="0" max="100" placeholder="Ex: 20g" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm outline-none" oninput="updateQProtein()"> <span class="text-sm text-amber-400 font-medium">g</span>
+         </div>
+         <div class="flex items-center gap-3">
+          <div class="w-24 text-sm font-medium text-slate-400">
+           Jantar
+          </div><input type="number" id="q-protein-meal-5" min="0" max="100" placeholder="Ex: 35g" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm outline-none" oninput="updateQProtein()"> <span class="text-sm text-amber-400 font-medium">g</span>
+         </div>
+        </div><input type="hidden" id="q-total-protein">
+       </div>
+      </section><!-- Step 3: Success Screen -->
+      <div id="q-success-screen" class="hidden text-center py-12">
+       <div class="w-20 h-20 rounded-full gradient-primary mx-auto mb-6 flex items-center justify-center">
+        <svg class="w-12 h-12" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+        </svg>
+       </div>
+       <h2 class="text-3xl font-bold mb-2">Questionário Enviado!</h2>
+       <p class="text-slate-400 mb-6">Seus dados foram registrados com sucesso.</p>
+       <p class="text-sm text-slate-500">Seu técnico receberá seus dados no dashboard.</p><button onclick="location.reload()" class="mt-6 px-6 py-2 gradient-primary rounded-lg font-semibold text-white hover:opacity-90 transition-all">Preencher Novamente</button>
+      </div>
+     </div>
+    </div><!-- Questionnaire Footer -->
+    <footer class="bg-slate-800/50 border-t border-slate-700 px-6 py-4 flex-shrink-0">
+     <div class="max-w-2xl mx-auto flex items-center justify-between"><button onclick="previousQStep()" id="q-prev-btn" class="px-6 py-2 rounded-lg border border-slate-600 hover:border-violet-500 font-medium text-white transition-all hidden"> ← Anterior </button>
+      <div id="q-step-indicator" class="text-sm text-slate-400">
+       Passo <span id="q-current-step">1</span> de <span id="q-total-steps">2</span>
+      </div><button onclick="nextQStep()" id="q-next-btn" class="px-6 py-2 rounded-lg gradient-primary font-medium text-white hover:opacity-90 transition-all"> Próximo → </button>
+     </div>
+    </footer>
+   </div><!-- DASHBOARD MODE (FOR COACHES) -->
+   <div id="dashboard-view" class="h-full w-full flex flex-col"><!-- Header -->
+    <header class="bg-slate-800/80 backdrop-blur-lg border-b border-slate-700 px-6 py-4 flex-shrink-0">
+     <div class="flex items-center justify-between">
+      <div class="flex items-center gap-4">
+       <div class="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center glow">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+       </div>
+       <div>
+        <h1 id="app-title" class="text-2xl font-bold bg-gradient-to-r from-violet-400 to-purple-400 bg-clip-text text-transparent">WLLEVEN</h1>
+        <p class="text-sm text-slate-400">Dashboard de Atletas de Base</p>
+       </div>
+      </div>
+      <div class="flex items-center gap-4">
+       <div id="coach-info" class="text-right">
+        <p id="coach-name" class="font-semibold text-white">Técnico</p>
+        <p id="team-name" class="text-sm text-slate-400">Seu Time</p>
+       </div>
+      </div>
+     </div>
+    </header><!-- Main Content -->
+    <main class="flex-1 overflow-auto p-6">
+     <div class="max-w-7xl mx-auto space-y-6"><!-- Overview Stats -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+       <div class="stat-card gradient-surface rounded-2xl p-6 border border-slate-700/50 slide-up" style="animation-delay: 0.1s">
+        <div class="flex items-center justify-between">
+         <div>
+          <p class="text-slate-400 text-sm mb-1">Total de Atletas</p>
+          <p id="total-athletes" class="text-3xl font-bold text-violet-400">0</p>
+         </div>
+         <div class="w-14 h-14 rounded-xl bg-violet-500/20 flex items-center justify-center">
+          <svg class="w-7 h-7 text-violet-400" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.856-1.487M15 10h.01M11 10h.01M7 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+         </div>
+        </div>
+       </div>
+       <div class="stat-card gradient-surface rounded-2xl p-6 border border-slate-700/50 slide-up" style="animation-delay: 0.15s">
+        <div class="flex items-center justify-between">
+         <div>
+          <p class="text-slate-400 text-sm mb-1">Questionários Hoje</p>
+          <p id="today-responses" class="text-3xl font-bold text-emerald-400">0</p>
+         </div>
+         <div class="w-14 h-14 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+          <svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+         </div>
+        </div>
+       </div>
+       <div class="stat-card gradient-surface rounded-2xl p-6 border border-slate-700/50 slide-up" style="animation-delay: 0.2s">
+        <div class="flex items-center justify-between">
+         <div>
+          <p class="text-slate-400 text-sm mb-1">RED FLAGS Ativas</p>
+          <p id="red-flags-count" class="text-3xl font-bold text-red-400">0</p>
+         </div>
+         <div class="w-14 h-14 rounded-xl bg-red-500/20 flex items-center justify-center">
+          <svg class="w-7 h-7 text-red-400" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4v2m0-10.5a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0z" />
+          </svg>
+         </div>
+        </div>
+       </div>
+       <div class="stat-card gradient-surface rounded-2xl p-6 border border-slate-700/50 slide-up" style="animation-delay: 0.25s">
+        <div class="flex items-center justify-between">
+         <div>
+          <p class="text-slate-400 text-sm mb-1">Geradores de Links</p>
+          <p id="athlete-codes-count" class="text-3xl font-bold text-cyan-400">0</p>
+         </div>
+         <div class="w-14 h-14 rounded-xl bg-cyan-500/20 flex items-center justify-center">
+          <svg class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.658 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+         </div>
+        </div>
+       </div>
+      </div><!-- RED FLAGS Section -->
+      <div id="red-flags-section" class="hidden">
+       <div class="alert-red-flag rounded-2xl p-6 border border-red-500/30 mb-6">
+        <div class="flex items-center gap-3 mb-4">
+         <svg class="w-6 h-6 text-red-400" fill="currentColor" viewbox="0 0 20 20">
+          <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+         </svg>
+         <h3 class="text-lg font-bold text-red-400">🚨 RED FLAGS Detectadas (RED-S)</h3>
+        </div>
+        <div id="red-flags-list" class="space-y-2"></div>
+       </div>
+      </div><!-- Tabs Navigation -->
+      <div class="flex gap-2 border-b border-slate-700"><button onclick="switchTab('athletes')" id="tab-btn-athletes" class="px-4 py-3 font-medium border-b-2 border-violet-500 text-violet-400 flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.856-1.487M15 10h.01M11 10h.01M7 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg> Meus Atletas </button> <button onclick="switchTab('reports')" id="tab-btn-reports" class="px-4 py-3 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-300 flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg> Relatórios </button> <button onclick="switchTab('new-athlete')" id="tab-btn-new-athlete" class="px-4 py-3 font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-300 flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg> Novo Atleta </button>
+      </div><!-- Athletes Tab -->
+      <div id="tab-athletes" class="tab-content">
+       <div class="space-y-2 max-h-96 overflow-y-auto">
+        <div id="athletes-list">
+         <div class="text-center py-12 text-slate-500">
+          <p class="mb-2">📋 Nenhum atleta cadastrado ainda</p>
+          <p class="text-sm">Crie seu primeiro atleta usando o botão "Novo Atleta"</p>
+         </div>
+        </div>
+       </div>
+      </div><!-- Reports Tab -->
+      <div id="tab-reports" class="tab-content hidden">
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50">
+        <h3 class="text-lg font-bold mb-4">Relatórios Diários</h3>
+        <div id="reports-list" class="space-y-3 max-h-96 overflow-y-auto">
+         <p class="text-center text-slate-500 py-8">Selecione um atleta para ver seus dados</p>
+        </div>
+       </div>
+      </div><!-- New Athlete Tab -->
+      <div id="tab-new-athlete" class="tab-content hidden">
+       <div class="gradient-surface rounded-2xl p-6 border border-slate-700/50 max-w-2xl">
+        <h3 class="text-lg font-bold mb-6">📝 Cadastrar Novo Atleta</h3>
+        <form id="new-athlete-form" class="space-y-4">
+         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Apelido *</label> <input type="text" id="athlete-nickname" placeholder="Ex: João" required class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white placeholder-slate-500">
+          </div>
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Nome Completo</label> <input type="text" id="athlete-fullname" placeholder="Ex: João Silva Santos" class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white placeholder-slate-500">
+          </div>
+         </div>
+         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Idade</label> <input type="number" id="athlete-age" min="10" max="19" placeholder="15" class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white placeholder-slate-500">
+          </div>
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Peso (kg)</label> <input type="number" id="athlete-weight" min="30" max="150" step="0.1" placeholder="70" class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white placeholder-slate-500">
+          </div>
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Altura (cm)</label> <input type="number" id="athlete-height" min="140" max="220" placeholder="180" class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white placeholder-slate-500">
+          </div>
+         </div>
+         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Modalidade *</label> <select id="athlete-modality" required class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white"> <option value="">Selecione...</option> <option value="Futebol">⚽ Futebol (Potência)</option> <option value="Basquete">🏀 Basquete (Potência)</option> <option value="Vôlei">🏐 Vôlei (Potência)</option> <option value="Handebol">🤾 Handebol (Potência)</option> <option value="Natação">🏊 Natação (Endurance)</option> <option value="Atletismo">🏃 Atletismo (Misto)</option> <option value="Ciclismo">🚴 Ciclismo (Endurance)</option> <option value="Judo">🥋 Judo (Potência)</option> <option value="Ginástica">🤸 Ginástica (Potência)</option> <option value="CrossFit">🏋️ CrossFit (Misto)</option> </select>
+          </div>
+          <div><label class="block text-sm font-medium text-slate-300 mb-2">Menstrua? *</label> <select id="athlete-menstruates" required class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg input-field outline-none text-white"> <option value="">Selecione...</option> <option value="Não">Não (Menino)</option> <option value="Sim">Sim (Menina)</option> </select>
+          </div>
+         </div><button type="submit" id="create-athlete-btn" class="w-full py-3 gradient-primary rounded-lg font-semibold text-white hover:opacity-90 transition-all flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg> Criar Atleta </button>
+        </form>
+       </div>
+      </div>
+     </div>
+    </main>
+   </div><!-- Modal para Links -->
+   <div id="modal-links" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-40 modal-overlay">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-8 max-w-lg w-full mx-4 space-y-6">
+     <div class="flex items-center justify-between">
+      <h2 class="text-2xl font-bold">Links do Atleta</h2><button onclick="closeModal()" class="text-slate-400 hover:text-white">
+       <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+       </svg></button>
+     </div>
+     <div id="modal-content" class="space-y-4">
+      <div class="bg-slate-900/50 rounded-xl p-4 border border-slate-700">
+       <p class="text-sm text-slate-400 mb-2">Link Questionário Diário:</p>
+       <div class="flex items-center gap-2"><input type="text" id="link-questionnaire" readonly class="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm font-mono text-cyan-400"> <button onclick="copyToClipboard('link-questionnaire')" class="px-3 py-2 bg-violet-500/20 hover:bg-violet-500/30 rounded-lg text-sm font-medium text-violet-400 transition-all">Copiar</button>
+       </div>
+      </div>
+      <div class="bg-slate-900/50 rounded-xl p-4 border border-slate-700">
+       <p class="text-sm text-slate-400 mb-2">Código de Acesso:</p>
+       <div class="flex items-center gap-2"><code id="athlete-code" class="flex-1 code-badge py-2 px-3 block text-center">-----</code> <button onclick="copyToClipboard('athlete-code')" class="px-3 py-2 bg-violet-500/20 hover:bg-violet-500/30 rounded-lg text-sm font-medium text-violet-400 transition-all">Copiar</button>
+       </div>
+      </div>
+      <p class="text-xs text-slate-500 bg-slate-900/30 rounded-lg p-3">💡 Compartilhe o link acima com o atleta. Ele usará este código para responder o questionário diário.</p>
+     </div><button onclick="closeModal()" class="w-full py-2 bg-slate-700 hover:bg-slate-600 rounded-lg font-medium transition-all">Fechar</button>
+    </div>
+   </div>
+   <script>
+    // Configuration
+    const defaultConfig = {
+      app_title: 'WLLEVEN',
+      coach_name: 'Técnico',
+      team_name: 'Seu Time',
+      background_color: '#0f172a',
+      surface_color: '#1e293b',
+      text_color: '#f1f5f9',
+      primary_action: '#7c3aed',
+      secondary_action: '#06b6d4',
+      font_family: 'Outfit',
+      font_size: 16
+    };
+
+    let config = { ...defaultConfig };
+    let athletes = [];
+    let allRecords = [];
+    let currentAthleteId = null;
+    let currentAthleteData = null;
+    let qCurrentStep = 1;
+    let qSelectedPains = [];
+    let qWaterConsumed = 0;
+    let qProteinConsumed = 0;
+    let sdkReady = false;
+
+    // Detect if athlete or coach
+    function detectMode() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      
+      if (code) {
+        return 'athlete';
+      }
+      return 'coach';
+    }
+
+    // Initialize SDKs
+    async function initApp() {
+      // Initialize Data SDK FIRST - before showing any UI
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init({
+          onDataChanged: (data) => {
+            allRecords = data;
+            if (detectMode() === 'coach') {
+              loadAthletes();
+              updateDashboard();
+            }
+          }
+        });
+        sdkReady = result.isOk;
+        if (!sdkReady) {
+          showToast('⚠️ Banco de dados não está pronto. Por favor, aguarde...', 'error');
+          setTimeout(initApp, 2000);
+          return;
+        }
+      }
+
+      const mode = detectMode();
+      
+      // Show appropriate view
+      if (mode === 'athlete') {
+        document.getElementById('questionnaire-view').classList.remove('hidden');
+        document.getElementById('dashboard-view').classList.add('hidden');
+        initQuestionnaireMode();
+      } else {
+        document.getElementById('dashboard-view').classList.remove('hidden');
+        document.getElementById('questionnaire-view').classList.add('hidden');
+        initDashboardMode();
+      }
+    }
+
+    // Initialize questionnaire mode
+    function initQuestionnaireMode() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+
+      currentAthleteData = {
+        code: code,
+        name: 'Atleta',
+        age: 15,
+        weight: 70,
+        height: 180,
+        modality: 'Futebol',
+        menstruates: false
+      };
+
+      document.getElementById('q-athlete-name').textContent = currentAthleteData.name;
+      document.getElementById('q-athlete-info').textContent = `${currentAthleteData.age} anos • ${currentAthleteData.modality} • ${currentAthleteData.weight}kg`;
+      document.getElementById('q-current-date').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', month: 'long', day: 'numeric' });
+
+      const waterMin = Math.round(currentAthleteData.weight * 35);
+      const waterMax = Math.round(currentAthleteData.weight * 45);
+      document.getElementById('q-water-goal').textContent = `${waterMin}-${waterMax}ml`;
+
+      const proteinMin = Math.round(currentAthleteData.weight * 1.4);
+      const proteinMax = Math.round(currentAthleteData.weight * 1.8);
+      document.getElementById('q-protein-goal').textContent = `${proteinMin}-${proteinMax}g`;
+
+      showQStep(1);
+    }
+
+    // Initialize dashboard mode
+    async function initDashboardMode() {
+      // Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: async (newConfig) => {
+            config = { ...defaultConfig, ...newConfig };
+            applyConfig();
+          },
+          mapToCapabilities: (cfg) => ({
+            recolorables: [
+              { get: () => cfg.background_color || defaultConfig.background_color, set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+              { get: () => cfg.surface_color || defaultConfig.surface_color, set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+              { get: () => cfg.text_color || defaultConfig.text_color, set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+              { get: () => cfg.primary_action || defaultConfig.primary_action, set: (v) => { cfg.primary_action = v; window.elementSdk.setConfig({ primary_action: v }); } },
+              { get: () => cfg.secondary_action || defaultConfig.secondary_action, set: (v) => { cfg.secondary_action = v; window.elementSdk.setConfig({ secondary_action: v }); } }
+            ],
+            borderables: [],
+            fontEditable: { get: () => cfg.font_family || defaultConfig.font_family, set: (v) => { cfg.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+            fontSizeable: { get: () => cfg.font_size || defaultConfig.font_size, set: (v) => { cfg.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+          }),
+          mapToEditPanelValues: (cfg) => new Map([
+            ['app_title', cfg.app_title || defaultConfig.app_title],
+            ['coach_name', cfg.coach_name || defaultConfig.coach_name],
+            ['team_name', cfg.team_name || defaultConfig.team_name]
+          ])
+        });
+      }
+
+      applyConfig();
+      setupForms();
+    }
+
+    // Apply configuration
+    function applyConfig() {
+      document.getElementById('app-title').textContent = config.app_title || defaultConfig.app_title;
+      document.getElementById('coach-name').textContent = config.coach_name || defaultConfig.coach_name;
+      document.getElementById('team-name').textContent = config.team_name || defaultConfig.team_name;
+    }
+
+    // Load athletes from records
+    function loadAthletes() {
+      const athleteRecords = allRecords.filter(r => r.record_type === 'athlete_registration');
+      athletes = athleteRecords.map(r => ({
+        id: r.__backendId,
+        nickname: r.athlete_name,
+        name: r.athlete_name,
+        age: r.athlete_age,
+        weight: r.athlete_weight,
+        height: r.athlete_height,
+        modality: r.athlete_modality,
+        menstruates: r.athlete_menstruates,
+        code: r.athlete_id
+      }));
+      renderAthletes();
+      calculateMetrics();
+    }
+
+    // Calculate nutrition metrics for athlete
+    function calculateAthleteMetrics(athlete) {
+      const waterMaintenance = {
+        min: Math.round(athlete.weight * 35),
+        max: Math.round(athlete.weight * 45)
+      };
+
+      let proteinMultiplier = { min: 1.4, max: 1.6 };
+      if (['Futebol', 'Basquete', 'Vôlei', 'Handebol', 'Judo', 'Ginástica'].includes(athlete.modality)) {
+        proteinMultiplier = { min: 1.6, max: 2.0 };
+      } else if (['Natação', 'Ciclismo'].includes(athlete.modality)) {
+        proteinMultiplier = { min: 1.2, max: 1.4 };
+      }
+
+      const proteinGoal = {
+        min: Math.round(athlete.weight * proteinMultiplier.min),
+        max: Math.round(athlete.weight * proteinMultiplier.max),
+        perMeal: Math.round((athlete.weight * (proteinMultiplier.min + proteinMultiplier.max) / 2) / 5)
+      };
+
+      return { waterMaintenance, proteinGoal };
+    }
+
+    // Render athletes list
+    function renderAthletes() {
+      const container = document.getElementById('athletes-list');
+      
+      if (athletes.length === 0) {
+        container.innerHTML = '<div class="text-center py-12 text-slate-500"><p class="mb-2">📋 Nenhum atleta cadastrado ainda</p><p class="text-sm">Crie seu primeiro atleta usando o botão "Novo Atleta"</p></div>';
+        return;
+      }
+
+      container.innerHTML = athletes.map(athlete => {
+        const metrics = calculateAthleteMetrics(athlete);
+        const athleteResponses = allRecords.filter(r => r.athlete_id === athlete.code && r.record_type === 'daily_response');
+        const todayResponse = athleteResponses.filter(r => new Date(r.date).toDateString() === new Date().toDateString()).length > 0;
+
+        return `
+          <div class="athlete-row gradient-surface rounded-xl p-4 border border-slate-700/50 flex items-center justify-between">
+            <div class="flex-1">
+              <div class="flex items-center gap-3 mb-2">
+                <div class="w-10 h-10 rounded-lg bg-violet-500/20 flex items-center justify-center">
+                  <span class="text-lg font-bold text-violet-400">${athlete.nickname.charAt(0).toUpperCase()}</span>
+                </div>
+                <div>
+                  <p class="font-semibold text-white">${athlete.nickname}</p>
+                  <p class="text-xs text-slate-400">${athlete.age} anos • ${athlete.modality}</p>
+                </div>
+              </div>
+              <div class="flex gap-2 flex-wrap mt-2 text-xs">
+                <span class="badge badge-${athlete.menstruates === 'Sim' ? 'amber' : 'green'}">
+                  ${athlete.menstruates === 'Sim' ? '👩 Menina' : '👦 Menino'}
+                </span>
+                <span class="badge badge-green">💧 ${metrics.waterMaintenance.min}-${metrics.waterMaintenance.max}ml</span>
+                <span class="badge badge-green">🍗 ${metrics.proteinGoal.min}-${metrics.proteinGoal.max}g</span>
+                ${todayResponse ? '<span class="badge badge-green">✅ Respondeu hoje</span>' : '<span class="badge badge-amber">⏳ Aguardando</span>'}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="showLinks('${athlete.code}', '${athlete.nickname}')" class="px-4 py-2 bg-violet-500/20 hover:bg-violet-500/30 rounded-lg text-sm font-medium text-violet-400 transition-all">
+                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.658 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                </svg>
+                Links
+              </button>
+              <button onclick="deleteAthlete('${athlete.id}')" class="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 rounded-lg text-sm font-medium text-red-400 transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('total-athletes').textContent = athletes.length;
+      document.getElementById('athlete-codes-count').textContent = athletes.length;
+    }
+
+    // Setup forms
+    function setupForms() {
+      const form = document.getElementById('new-athlete-form');
+      if (!form) return;
+      
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (!sdkReady) {
+          showToast('Banco de dados não está pronto. Aguarde um momento...', 'error');
+          return;
+        }
+
+        if (athletes.length >= 20) {
+          showToast('Limite de 20 atletas atingido', 'error');
+          return;
+        }
+
+        const nickname = document.getElementById('athlete-nickname').value.trim();
+        const age = parseInt(document.getElementById('athlete-age').value);
+        const weight = parseFloat(document.getElementById('athlete-weight').value);
+        const height = parseInt(document.getElementById('athlete-height').value);
+        const modality = document.getElementById('athlete-modality').value;
+        const menstruates = document.getElementById('athlete-menstruates').value;
+
+        if (!nickname || !modality || !menstruates) {
+          showToast('Preencha os campos obrigatórios (*)', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('create-athlete-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Criando...';
+
+        const code = `ATL-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
+        const record = {
+          record_type: 'athlete_registration',
+          date: new Date().toISOString(),
+          athlete_id: code,
+          athlete_name: nickname,
+          athlete_age: age,
+          athlete_weight: weight,
+          athlete_height: height,
+          athlete_modality: modality,
+          athlete_menstruates: menstruates,
+          athlete_registered: true
+        };
+
+        const result = await window.dataSdk.create(record);
+
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg> Criar Atleta';
+
+        if (result.isOk) {
+          showToast(`✅ Atleta "${nickname}" criado!`, 'success');
+          form.reset();
+          setTimeout(() => switchTab('athletes'), 500);
+        } else {
+          showToast('Erro ao criar atleta: ' + (result.error?.message || 'Desconhecido'), 'error');
+        }
+      });
+    }
+
+    // Show links modal
+    function showLinks(code, nickname) {
+      document.getElementById('athlete-code').textContent = code;
+      document.getElementById('link-questionnaire').value = `${window.location.origin}/questionnaire.html?code=${code}`;
+      document.getElementById('modal-links').classList.remove('hidden');
+    }
+
+    // Close modal
+    function closeModal() {
+      document.getElementById('modal-links').classList.add('hidden');
+    }
+
+    // Copy to clipboard
+    function copyToClipboard(elementId) {
+      const element = document.getElementById(elementId);
+      const text = element.value || element.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('✅ Copiado para clipboard!', 'success');
+      });
+    }
+
+    // Delete athlete
+    async function deleteAthlete(id) {
+      if (!confirm('Tem certeza que deseja deletar este atleta? Todos os seus dados serão removidos.')) return;
+
+      const record = allRecords.find(r => r.__backendId === id);
+      if (!record) return;
+
+      const result = await window.dataSdk.delete(record);
+      if (result.isOk) {
+        showToast('Atleta deletado', 'success');
+      } else {
+        showToast('Erro ao deletar atleta', 'error');
+      }
+    }
+
+    // Update dashboard
+    function updateDashboard() {
+      const today = new Date().toDateString();
+      const todayResponses = allRecords.filter(r => r.record_type === 'daily_response' && new Date(r.date).toDateString() === today);
+      
+      document.getElementById('today-responses').textContent = todayResponses.length;
+
+      const redFlags = [];
+      const athletesWithRedFlags = [];
+
+      athletes.forEach(athlete => {
+        const athleteResponses = allRecords.filter(r => r.athlete_id === athlete.code && r.record_type === 'daily_response');
+        const latestResponse = athleteResponses.sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+
+        if (!latestResponse) return;
+
+        const issues = [];
+        
+        if ((latestResponse.fatigue || 0) >= 7 && (latestResponse.stress_level || 0) >= 7 && (latestResponse.doms || 0) >= 7) {
+          issues.push('Fadiga + Stress + DOMS altos');
+        }
+        if ((latestResponse.water_total || 0) < (athlete.weight * 35 * 0.8)) {
+          issues.push('Hidratação criticamente baixa');
+        }
+        if ((latestResponse.protein_consumed || 0) < (athlete.weight * 1.2)) {
+          issues.push('Ingestão de proteína insuficiente');
+        }
+        if (athlete.menstruates === 'Sim' && (latestResponse.menstrual_phase === 'Menstruada' || latestResponse.menstrual_phase === 'Pré-menstrual') && (latestResponse.strength_perception || 0) <= 3) {
+          issues.push('RED-S em menina: Força muito reduzida + ciclo alterado');
+        }
+
+        if (issues.length > 0) {
+          athletesWithRedFlags.push({ name: athlete.nickname, issues });
+        }
+      });
+
+      if (athletesWithRedFlags.length > 0) {
+        document.getElementById('red-flags-section').classList.remove('hidden');
+        document.getElementById('red-flags-count').textContent = athletesWithRedFlags.length;
+        
+        const flagsList = document.getElementById('red-flags-list');
+        flagsList.innerHTML = athletesWithRedFlags.map(item => `
+          <div class="text-sm">
+            <span class="font-semibold text-red-400">🚨 ${item.name}</span>
+            <ul class="ml-4 mt-1 list-disc text-red-300/80 text-xs">
+              ${item.issues.map(issue => `<li>${issue}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('');
+      } else {
+        document.getElementById('red-flags-section').classList.add('hidden');
+        document.getElementById('red-flags-count').textContent = '0';
+      }
+    }
+
+    // Switch tabs
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('#tab-btn-athletes, #tab-btn-reports, #tab-btn-new-athlete').forEach(btn => {
+        btn.classList.remove('border-violet-500', 'text-violet-400');
+        btn.classList.add('border-transparent', 'text-slate-400');
+      });
+      document.getElementById(`tab-btn-${tab}`).classList.add('border-violet-500', 'text-violet-400');
+      document.getElementById(`tab-btn-${tab}`).classList.remove('border-transparent', 'text-slate-400');
+    }
+
+    // Show toast
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 ${type === 'success' ? 'bg-emerald-500' : 'bg-red-500'}`;
+      toast.innerHTML = `
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          ${type === 'success' 
+            ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
+            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'}
+        </svg>
+        <span class="text-sm font-medium">${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Calculate all metrics
+    function calculateMetrics() {
+      athletes.forEach(athlete => calculateAthleteMetrics(athlete));
+    }
+
+    // ===== QUESTIONNAIRE MODE FUNCTIONS =====
+
+    function updateQValue(id) {
+      const value = document.getElementById(`q-${id}`).value;
+      document.getElementById(`q-${id}-value`).textContent = value;
+    }
+
+    function selectQUrine(btn, value) {
+      document.querySelectorAll('.urine-btn').forEach(b => b.classList.remove('border-cyan-400', 'bg-cyan-500/10', 'border-yellow-400', 'bg-yellow-500/10', 'border-red-400', 'bg-red-500/10'));
+      const colorClass = value === 'Muito Clara' ? 'border-cyan-400 bg-cyan-500/10' :
+                        value === 'Clara' ? 'border-cyan-400 bg-cyan-500/10' :
+                        value === 'Escura' ? 'border-yellow-400 bg-yellow-500/10' :
+                        'border-red-400 bg-red-500/10';
+      btn.classList.add(...colorClass.split(' '));
+      document.getElementById('q-urine-color').value = value;
+    }
+
+    function selectQNutrition(btn, value) {
+      document.querySelectorAll('.nutrition-btn').forEach(b => b.classList.remove('border-emerald-400', 'border-amber-400', 'border-red-400', 'bg-emerald-500/10', 'bg-amber-500/10', 'bg-red-500/10'));
+      const colorClass = value === 'Bem alimentado' ? 'border-emerald-400 bg-emerald-500/10' :
+                        value === 'Neutro' ? 'border-amber-400 bg-amber-500/10' :
+                        'border-red-400 bg-red-500/10';
+      btn.classList.add(...colorClass.split(' '));
+      document.getElementById('q-nutrition-status').value = value;
+    }
+
+    function addQWater(amount) {
+      qWaterConsumed += amount;
+      updateQWaterProgress();
+    }
+
+    function addQCustomWater() {
+      const input = document.getElementById('q-custom-water');
+      const amount = parseInt(input.value) || 0;
+      if (amount > 0) {
+        qWaterConsumed += amount;
+        input.value = '';
+        updateQWaterProgress();
+      }
+    }
+
+    function updateQWaterProgress() {
+      const waterMin = Math.round(currentAthleteData.weight * 35);
+      const waterMax = Math.round(currentAthleteData.weight * 45);
+      const goal = (waterMin + waterMax) / 2;
+      const percent = Math.min((qWaterConsumed / goal) * 100, 100);
+      document.getElementById('q-water-progress').style.width = percent + '%';
+      document.getElementById('q-water-consumed').textContent = qWaterConsumed;
+      document.getElementById('q-total-water').value = qWaterConsumed;
+    }
+
+    function updateQProtein() {
+      let total = 0;
+      for (let i = 1; i <= 5; i++) {
+        total += parseInt(document.getElementById(`q-protein-meal-${i}`).value) || 0;
+      }
+      qProteinConsumed = total;
+      
+      const proteinMin = Math.round(currentAthleteData.weight * 1.4);
+      const proteinMax = Math.round(currentAthleteData.weight * 1.8);
+      const goal = (proteinMin + proteinMax) / 2;
+      const percent = Math.min((qProteinConsumed / goal) * 100, 100);
+      
+      document.getElementById('q-protein-progress').style.width = percent + '%';
+      document.getElementById('q-protein-consumed').textContent = qProteinConsumed;
+      document.getElementById('q-total-protein').value = qProteinConsumed;
+    }
+
+    function nextQStep() {
+      if (qCurrentStep === 1) {
+        qCurrentStep = 2;
+        showQStep(2);
+      } else if (qCurrentStep === 2) {
+        submitQForm();
+      }
+    }
+
+    function previousQStep() {
+      if (qCurrentStep > 1) {
+        qCurrentStep--;
+        showQStep(qCurrentStep);
+      }
+    }
+
+    function showQStep(step) {
+      qCurrentStep = step;
+      document.querySelectorAll('.q-step-section').forEach(s => s.classList.add('hidden'));
+      
+      if (step === 1) {
+        document.getElementById('q-step-wellness').classList.remove('hidden');
+      } else if (step === 2) {
+        document.getElementById('q-step-nutrition').classList.remove('hidden');
+      }
+
+      document.getElementById('q-current-step').textContent = step;
+      document.getElementById('q-prev-btn').classList.toggle('hidden', step === 1);
+      
+      if (step === 2) {
+        document.getElementById('q-next-btn').textContent = 'Enviar ✓';
+      } else {
+        document.getElementById('q-next-btn').textContent = 'Próximo →';
+      }
+
+      updateQProgressBar();
+    }
+
+    function updateQProgressBar() {
+      const progress = (qCurrentStep / 2) * 100;
+      document.getElementById('q-progress-bar').style.width = progress + '%';
+    }
+
+    async function submitQForm() {
+      const btn = document.getElementById('q-next-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<svg class="w-6 h-6 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Enviando...';
+
+      const record = {
+        record_type: 'daily_response',
+        date: new Date().toISOString(),
+        athlete_id: currentAthleteData.code,
+        athlete_name: currentAthleteData.name,
+        fatigue: parseInt(document.getElementById('q-fatigue').value),
+        sleep_quality: parseInt(document.getElementById('q-sleep').value),
+        doms: parseInt(document.getElementById('q-doms').value),
+        stress_level: parseInt(document.getElementById('q-stress').value),
+        mood: parseInt(document.getElementById('q-mood').value),
+        urine_color: document.getElementById('q-urine-color').value,
+        nutrition_status: document.getElementById('q-nutrition-status').value,
+        water_total: qWaterConsumed,
+        protein_consumed: qProteinConsumed
+      };
+
+      const result = await window.dataSdk.create(record);
+
+      if (result.isOk) {
+        document.getElementById('q-scroll-container').classList.add('hidden');
+        document.getElementById('q-success-screen').classList.remove('hidden');
+        document.querySelector('#questionnaire-view footer').classList.add('hidden');
+      } else {
+        showToast('Erro ao enviar questionário', 'error');
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg> Enviar ✓';
+      }
+    }
+
+    // Initialize
+    initApp();
+   </script>
+  </div>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d1243cd80f9625e',t:'MTc3MTYzNTE4Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
